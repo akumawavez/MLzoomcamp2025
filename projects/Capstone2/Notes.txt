@@ -1,0 +1,5 @@
+Solve the regression problem step by step, do EDA, advanced feature engineering, model creation, deployment using fast api, also create a streamlit app showcasing EDA, Model Inference and KPIs and Analytics, and also plan for serverless deployment or kubernetes etc.
+Container Dwell-Time Predictor (Terminal Event Logs):
+Use the Container Terminal Event Log – Dwelling Time dataset 
+to predict how long a container will stay in the terminal (regression / classification). 
+Deploy an API that returns predicted dwell time + a “risk of long-stay” flag

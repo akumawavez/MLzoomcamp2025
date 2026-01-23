@@ -1,0 +1,55 @@
+# Virtual Environment
+marine/
+venv/
+env/
+ENV/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Model artifacts
+models/
+*.pkl
+*.joblib
+*.h5
+*.onnx
+
+# Data (keep structure, ignore large files if needed)
+# Uncomment if you want to ignore data files
+# data/*.csv
+data/processed/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment variables
+.env
+.env.local
+
+# Logs
+*.log
+logs/
+
+# Test coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Distribution
+dist/
+build/
+*.egg-info/

@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: container-dwell-predictor:latest
+    container_name: container-dwell-api
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      # Mount models directory for development (optional)
+      - ./models:/app/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  # Optional: Add Streamlit service
+  streamlit:
+    build:
+      context: .
+      dockerfile: streamlit_app/Dockerfile
+    image: container-dwell-streamlit:latest
+    container_name: container-dwell-streamlit
+    ports:
+      - "8501:8501"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - API_URL=http://api:8000
+    depends_on:
+      - api
+    volumes:
+      - ./streamlit_app:/app/streamlit_app:ro
+      - ./data:/app/data:ro
+      - ./models:/app/models:ro
+    restart: unless-stopped
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge

@@ -1,0 +1,71 @@
+# Docker ignore file
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+venv/
+env/
+ENV/
+marine/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Data (large files)
+data/*.csv
+!data/sample_data.csv
+
+# Models (will be copied explicitly)
+# models/*.joblib
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Documentation
+*.md
+!README.md
+
+# Test files
+test_*.py
+*_test.py
+
+# Notebooks (optional, keep for reference)
+notebooks/
+
+# Streamlit (not needed in API container)
+streamlit_app/
+
+# Deployment
+deployment/
+
+# OneDrive
+*.tmp
+~$*

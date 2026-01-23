@@ -1,0 +1,92 @@
+service: container-dwell-predictor
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: python3.12
+  region: us-east-1
+  memorySize: 2048  # 2GB for ML model
+  timeout: 30  # 30 seconds timeout
+  environment:
+    MODEL_BUCKET: ${self:custom.modelBucket}
+    MODEL_KEY: models/best_model.joblib
+    FEATURE_NAMES_KEY: models/feature_names.joblib
+    LAMBDA_TASK_ROOT: /tmp
+  iamRoleStatements:
+    - Effect: Allow
+      Action:
+        - s3:GetObject
+      Resource:
+        - arn:aws:s3:::${self:custom.modelBucket}/*
+  deploymentMethod: direct
+
+custom:
+  modelBucket: ${env:MODEL_BUCKET, 'container-dwell-models'}
+  stage: ${opt:stage, 'dev'}
+
+package:
+  patterns:
+    - '!**'
+    - '!node_modules/**'
+    - '!venv/**'
+    - '!__pycache__/**'
+    - '!*.pyc'
+    - '!*.pyo'
+    - '!*.pyd'
+    - '!.git/**'
+    - '!*.md'
+    - '!test_*.py'
+    - '!notebooks/**'
+    - '!data/**'
+    - '!streamlit_app/**'
+    - 'deployment/serverless/**'
+    - 'api/**'
+    - 'src/**'
+
+functions:
+  predict:
+    handler: deployment/serverless/lambda_handler.lambda_handler
+    description: Container dwell-time prediction API
+    events:
+      - httpApi:
+          path: /{proxy+}
+          method: ANY
+          cors: true
+      - httpApi:
+          path: /
+          method: ANY
+          cors: true
+    environment:
+      MODEL_BUCKET: ${self:custom.modelBucket}
+    memorySize: 2048
+    timeout: 30
+
+resources:
+  Resources:
+    # S3 bucket for models (if it doesn't exist)
+    ModelsBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ${self:custom.modelBucket}
+        VersioningConfiguration:
+          Status: Enabled
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+
+  Outputs:
+    ApiGatewayRestApiId:
+      Value:
+        Ref: ApiGatewayRestApi
+      Export:
+        Name: ${self:service}-${self:custom.stage}-ApiGatewayRestApiId
+    ApiGatewayRestApiRootResourceId:
+      Value:
+        Fn::GetAtt:
+          - ApiGatewayRestApi
+          - RootResourceId
+      Export:
+        Name: ${self:service}-${self:custom.stage}-ApiGatewayRestApiRootResourceId

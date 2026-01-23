@@ -5,12 +5,9 @@ import pandas as pd
 from pathlib import Path
 from typing import Dict, Optional
 
-try:
-    import kaggle
-    from kaggle.api.kaggle_api_extended import KaggleApi
-    HAS_KAGGLE = True
-except ImportError:
-    HAS_KAGGLE = False
+# Don't import kaggle at module level - it tries to authenticate on import
+# We'll import it lazily only when needed
+HAS_KAGGLE = None  # Will be checked when needed
 
 
 def setup_kaggle_api(kaggle_username: Optional[str] = None, 
@@ -25,7 +22,10 @@ def setup_kaggle_api(kaggle_username: Optional[str] = None,
     Returns:
         Configured KaggleApi instance
     """
-    if not HAS_KAGGLE:
+    # Lazy import - only import when this function is called
+    try:
+        from kaggle.api.kaggle_api_extended import KaggleApi
+    except ImportError:
         raise ImportError("kaggle package not installed. Install with: pip install kaggle")
     
     api = KaggleApi()
@@ -43,7 +43,13 @@ def setup_kaggle_api(kaggle_username: Optional[str] = None,
                 }, f)
             os.chmod(kaggle_dir / 'kaggle.json', 0o600)
     
-    api.authenticate()
+    try:
+        api.authenticate()
+    except Exception as e:
+        raise RuntimeError(f"Failed to authenticate with Kaggle API: {e}. "
+                          f"Please set up your Kaggle credentials. "
+                          f"See: https://github.com/Kaggle/kaggle-api#api-credentials")
+    
     return api
 
 
@@ -57,10 +63,10 @@ def download_kaggle_dataset(dataset_name: str = 'favorita/store-sales-time-serie
         dataset_name: Kaggle dataset identifier (username/dataset-name)
         data_dir: Directory to save the dataset
         force: Whether to force re-download if files exist
-    """
-    if not HAS_KAGGLE:
-        raise ImportError("kaggle package not installed. Install with: pip install kaggle")
     
+    Note: This function requires Kaggle API credentials to be set up.
+    See: https://github.com/Kaggle/kaggle-api#api-credentials
+    """
     api = setup_kaggle_api()
     data_path = Path(data_dir)
     data_path.mkdir(parents=True, exist_ok=True)
@@ -75,16 +81,18 @@ def download_kaggle_dataset(dataset_name: str = 'favorita/store-sales-time-serie
     print("Download complete!")
 
 
-def load_train_data(data_dir: str = 'data/raw', low_memory: bool = False) -> pd.DataFrame:
+def load_train_data(data_dir: str = 'data/raw', low_memory: bool = False, 
+                   join_items: bool = True) -> pd.DataFrame:
     """
     Load training data from CSV.
     
     Args:
         data_dir: Directory containing the dataset files
         low_memory: Use low_memory mode for large files (slower but uses less memory)
+        join_items: Whether to join with items.csv to get 'family' column
     
     Returns:
-        Training dataframe
+        Training dataframe with columns: id, date, store_nbr, family, sales, onpromotion
     """
     file_path = Path(data_dir) / 'train.csv'
     if not file_path.exists():
@@ -93,19 +101,35 @@ def load_train_data(data_dir: str = 'data/raw', low_memory: bool = False) -> pd.
     # For large files, use low_memory=False to avoid dtype warnings and memory issues
     df = pd.read_csv(file_path, low_memory=low_memory)
     df['date'] = pd.to_datetime(df['date'])
+    
+    # Rename unit_sales to sales
+    if 'unit_sales' in df.columns:
+        df = df.rename(columns={'unit_sales': 'sales'})
+    
+    # Join with items to get family column
+    if join_items and 'item_nbr' in df.columns:
+        items_df = load_items_data(data_dir)
+        if not items_df.empty and 'item_nbr' in items_df.columns:
+            df = df.merge(items_df[['item_nbr', 'family']], on='item_nbr', how='left')
+            # Drop item_nbr if family was successfully joined
+            if 'family' in df.columns:
+                df = df.drop(columns=['item_nbr'], errors='ignore')
+    
     return df
 
 
-def load_test_data(data_dir: str = 'data/raw', low_memory: bool = False) -> pd.DataFrame:
+def load_test_data(data_dir: str = 'data/raw', low_memory: bool = False,
+                  join_items: bool = True) -> pd.DataFrame:
     """
     Load test data from CSV.
     
     Args:
         data_dir: Directory containing the dataset files
         low_memory: Use low_memory mode for large files (slower but uses less memory)
+        join_items: Whether to join with items.csv to get 'family' column
     
     Returns:
-        Test dataframe
+        Test dataframe with family column if join_items=True
     """
     file_path = Path(data_dir) / 'test.csv'
     if not file_path.exists():
@@ -113,6 +137,13 @@ def load_test_data(data_dir: str = 'data/raw', low_memory: bool = False) -> pd.D
     
     df = pd.read_csv(file_path, low_memory=low_memory)
     df['date'] = pd.to_datetime(df['date'])
+    
+    # Join with items to get family column
+    if join_items and 'item_nbr' in df.columns:
+        items_df = load_items_data(data_dir)
+        if not items_df.empty and 'item_nbr' in items_df.columns:
+            df = df.merge(items_df[['item_nbr', 'family']], on='item_nbr', how='left')
+    
     return df
 
 
