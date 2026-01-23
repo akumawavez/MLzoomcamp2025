@@ -31,7 +31,16 @@ try:
 except ImportError:
     REQUESTS_AVAILABLE = False
 
-st.set_page_config(page_title="KPIs & Analytics - Container Dwell-Time", page_icon="📈", layout="wide")
+st.set_page_config(
+    page_title="KPIs & Analytics - Container Dwell-Time", 
+    page_icon="📈", 
+    layout="wide",
+    menu_items=None
+)
+
+# Add src to path - get project root
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root / 'src'))
 
 st.title("📈 KPIs & Analytics")
 

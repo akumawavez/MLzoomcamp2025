@@ -14,17 +14,20 @@ __pycache__/
 # Jupyter Notebook
 .ipynb_checkpoints
 
-# Model artifacts
-models/
-*.pkl
-*.joblib
-*.h5
-*.onnx
+# Model artifacts (commented out for deployment - uncomment if you want to exclude models)
+# models/
+# *.pkl
+# *.joblib
+# *.h5
+# *.onnx
+# Allow specific model files for deployment
+!models/*.joblib
+!models/*.pkl
 
 # Data (keep structure, ignore large files if needed)
 # Uncomment if you want to ignore data files
 # data/*.csv
-data/processed/
+# data/processed/
 
 # IDE
 .vscode/

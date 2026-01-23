@@ -395,6 +395,11 @@ def engineer_features(event_log: pd.DataFrame, container_stats: pd.DataFrame) ->
     # Step 6: Aggregated features
     features = create_aggregated_features(features)
     
+    # Remove any duplicate columns that may have been created during merges
+    if features.columns.duplicated().any():
+        print(f"  Warning: Found duplicate columns, removing duplicates")
+        features = features.loc[:, ~features.columns.duplicated()]
+    
     print("\n" + "=" * 60)
     print(f"Feature engineering complete!")
     print(f"  Original features: {len(container_stats.columns)}")

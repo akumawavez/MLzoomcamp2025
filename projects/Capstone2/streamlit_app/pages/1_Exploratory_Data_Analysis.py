@@ -25,10 +25,16 @@ try:
 except ImportError:
     MATPLOTLIB_AVAILABLE = False
 
-# Add src to path
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), 'src'))
+# Add src to path - get project root
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root / 'src'))
 
-st.set_page_config(page_title="EDA - Container Dwell-Time", page_icon="📊", layout="wide")
+st.set_page_config(
+    page_title="Exploratory Data Analysis - Container Dwell-Time", 
+    page_icon="📊", 
+    layout="wide",
+    menu_items=None
+)
 
 st.title("📊 Exploratory Data Analysis")
 
@@ -39,12 +45,32 @@ def load_data():
     from data_preprocessing import preprocess_pipeline
     from feature_engineering import engineer_features
     
-    data_file = st.session_state.get('data_file', 'data/sample_data.csv')
-    if not os.path.exists(data_file):
-        data_file = '../data/sample_data.csv'
+    # Get project root for file paths
+    project_root = Path(__file__).parent.parent.parent
     
-    event_log, container_stats = preprocess_pipeline(data_file)
+    # Try different possible paths
+    data_file = project_root / 'data' / 'sample_data.csv'
+    if not data_file.exists():
+        data_file = project_root.parent / 'data' / 'sample_data.csv'
+    if not data_file.exists():
+        data_file = Path('data/sample_data.csv')
+    if not data_file.exists():
+        data_file = Path('../data/sample_data.csv')
+    
+    if not data_file.exists():
+        raise FileNotFoundError(f"Data file not found. Tried: {data_file}")
+    
+    event_log, container_stats = preprocess_pipeline(str(data_file))
+    
+    # Ensure no duplicate columns
+    if container_stats.columns.duplicated().any():
+        container_stats = container_stats.loc[:, ~container_stats.columns.duplicated()]
+    
     features = engineer_features(event_log, container_stats)
+    
+    # Ensure features also has no duplicate columns
+    if features.columns.duplicated().any():
+        features = features.loc[:, ~features.columns.duplicated()]
     
     return event_log, container_stats, features
 
@@ -228,8 +254,12 @@ try:
         numerical_features = container_stats.select_dtypes(include=[np.number]).columns.tolist()
         numerical_features = [f for f in numerical_features if f not in ['dwell_time_hours']]
         
+        # Ensure dwell_time_days is included but not duplicated
+        if 'dwell_time_days' not in numerical_features:
+            numerical_features.append('dwell_time_days')
+        
         if len(numerical_features) > 1:
-            corr_matrix = container_stats[numerical_features + ['dwell_time_days']].corr()
+            corr_matrix = container_stats[numerical_features].corr()
             
             # Correlation heatmap
             if PLOTLY_AVAILABLE:

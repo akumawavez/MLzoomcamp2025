@@ -6,16 +6,22 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
 import os
+import sys
 import joblib
 from pathlib import Path
 from datetime import datetime
 
-from schemas import (
+# Add project root to path for imports
+project_root = Path(__file__).parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
+from api.schemas import (
     PredictionRequest, PredictionResponse,
     BatchPredictionRequest, BatchPredictionResponse,
     ModelInfo, HealthResponse
 )
-from predict import get_predictor
+from api.predict import get_predictor
 
 # Initialize FastAPI app
 app = FastAPI(

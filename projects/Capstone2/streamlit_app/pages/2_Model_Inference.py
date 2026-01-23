@@ -27,7 +27,12 @@ try:
 except ImportError:
     pass
 
-st.set_page_config(page_title="Model Inference - Container Dwell-Time", page_icon="🔮", layout="wide")
+st.set_page_config(
+    page_title="Model Inference - Container Dwell-Time", 
+    page_icon="🔮", 
+    layout="wide",
+    menu_items=None
+)
 
 st.title("🔮 Model Inference")
 
@@ -142,57 +147,57 @@ with tab1:
                         )
                         
                         if response.status_code == 200:
-                        result = response.json()
-                        
-                        # Display results
-                        st.success("✅ Prediction Successful!")
-                        
-                        col1, col2, col3, col4 = st.columns(4)
-                        
-                        with col1:
-                            st.metric("Predicted Dwell Time", f"{result['dwell_time_prediction']:.2f} days")
-                        
-                        with col2:
-                            st.metric("Dwell Time (Hours)", f"{result['dwell_time_hours']:.1f} hrs")
-                        
-                        with col3:
-                            risk_color = "🔴" if result['risk_of_long_stay'] else "🟢"
-                            st.metric("Risk of Long-Stay", f"{risk_color} {result['risk_of_long_stay']}")
-                        
-                        with col4:
-                            st.metric("Confidence", result['confidence'].upper())
-                        
-                        # Risk probability gauge
-                        st.subheader("Risk Assessment")
-                        risk_prob = result['risk_probability']
-                        
-                        # Gauge chart
-                        if PLOTLY_AVAILABLE:
-                            fig = go.Figure(go.Indicator(
-                            mode="gauge+number+delta",
-                            value=risk_prob * 100,
-                            domain={'x': [0, 1], 'y': [0, 1]},
-                            title={'text': "Risk Probability (%)"},
-                            delta={'reference': 50},
-                            gauge={
-                                'axis': {'range': [None, 100]},
-                                'bar': {'color': "darkblue"},
-                                'steps': [
-                                    {'range': [0, 50], 'color': "lightgray"},
-                                    {'range': [50, 100], 'color': "gray"}
-                                ],
-                                'threshold': {
-                                    'line': {'color': "red", 'width': 4},
-                                    'thickness': 0.75,
-                                    'value': 90
-                                }
-                            }
-                            ))
-                            st.plotly_chart(fig, use_container_width=True)
-                        else:
-                            st.progress(risk_prob)
-                            st.info(f"Risk Probability: {risk_prob*100:.1f}%")
-                        
+                            result = response.json()
+                            
+                            # Display results
+                            st.success("✅ Prediction Successful!")
+                            
+                            col1, col2, col3, col4 = st.columns(4)
+                            
+                            with col1:
+                                st.metric("Predicted Dwell Time", f"{result['dwell_time_prediction']:.2f} days")
+                            
+                            with col2:
+                                st.metric("Dwell Time (Hours)", f"{result['dwell_time_hours']:.1f} hrs")
+                            
+                            with col3:
+                                risk_color = "🔴" if result['risk_of_long_stay'] else "🟢"
+                                st.metric("Risk of Long-Stay", f"{risk_color} {result['risk_of_long_stay']}")
+                            
+                            with col4:
+                                st.metric("Confidence", result['confidence'].upper())
+                            
+                            # Risk probability gauge
+                            st.subheader("Risk Assessment")
+                            risk_prob = result['risk_probability']
+                            
+                            # Gauge chart
+                            if PLOTLY_AVAILABLE:
+                                fig = go.Figure(go.Indicator(
+                                    mode="gauge+number+delta",
+                                    value=risk_prob * 100,
+                                    domain={'x': [0, 1], 'y': [0, 1]},
+                                    title={'text': "Risk Probability (%)"},
+                                    delta={'reference': 50},
+                                    gauge={
+                                        'axis': {'range': [None, 100]},
+                                        'bar': {'color': "darkblue"},
+                                        'steps': [
+                                            {'range': [0, 50], 'color': "lightgray"},
+                                            {'range': [50, 100], 'color': "gray"}
+                                        ],
+                                        'threshold': {
+                                            'line': {'color': "red", 'width': 4},
+                                            'thickness': 0.75,
+                                            'value': 90
+                                        }
+                                    }
+                                ))
+                                st.plotly_chart(fig, use_container_width=True)
+                            else:
+                                st.progress(risk_prob)
+                                st.info(f"Risk Probability: {risk_prob*100:.1f}%")
+                            
                             # Detailed results
                             with st.expander("📋 Detailed Results"):
                                 st.json(result)
