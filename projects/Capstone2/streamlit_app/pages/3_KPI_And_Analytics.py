@@ -36,41 +36,60 @@ st.set_page_config(
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root / 'src'))
 
+def find_file_in_paths(filename, base_dirs=['models', 'data']):
+    """Find file using multiple path strategies for Streamlit Cloud compatibility."""
+    possible_paths = []
+    
+    for base_dir in base_dirs:
+        possible_paths.extend([
+            project_root / base_dir / filename,
+            Path(base_dir) / filename,
+            Path(f'../{base_dir}') / filename,
+            Path(f'../../{base_dir}') / filename,
+            Path.cwd() / base_dir / filename,
+            Path.cwd().parent / base_dir / filename,
+        ])
+    
+    # Also try relative to current file
+    current_file_dir = Path(__file__).parent
+    for base_dir in base_dirs:
+        possible_paths.extend([
+            current_file_dir.parent.parent / base_dir / filename,
+            current_file_dir / base_dir / filename,
+        ])
+    
+    for path in possible_paths:
+        try:
+            if path.exists() and path.is_file():
+                return path
+        except (OSError, ValueError):
+            continue
+    
+    return None
+
 st.title("📈 KPIs & Analytics")
 
-# Load model metrics
 @st.cache_data
 def load_model_metrics():
     """Load model metrics and comparison."""
     # Try multiple paths for cloud deployment
-    metrics_paths = [
-        project_root / 'models' / 'model_metrics.joblib',
-        Path('models/model_metrics.joblib'),
-    ]
-    
-    comparison_paths = [
-        project_root / 'models' / 'model_comparison.csv',
-        Path('models/model_comparison.csv'),
-    ]
+    metrics_path = find_file_in_paths('model_metrics.joblib', ['models'])
+    comparison_path = find_file_in_paths('model_comparison.csv', ['models'])
     
     metrics = None
     comparison_df = None
     
-    for metrics_path in metrics_paths:
-        if metrics_path.exists():
-            try:
-                metrics = joblib.load(metrics_path)
-                break
-            except:
-                pass
+    if metrics_path:
+        try:
+            metrics = joblib.load(metrics_path)
+        except Exception:
+            pass
     
-    for comparison_path in comparison_paths:
-        if comparison_path.exists():
-            try:
-                comparison_df = pd.read_csv(comparison_path)
-                break
-            except:
-                pass
+    if comparison_path:
+        try:
+            comparison_df = pd.read_csv(comparison_path)
+        except Exception:
+            pass
     
     return metrics, comparison_df
 
@@ -85,29 +104,36 @@ if comparison_df is not None and len(comparison_df) > 0:
     
     with col1:
         # RMSE comparison
-        fig = px.bar(
-            comparison_df,
-            x='Model',
-            y='Test_RMSE' if 'Test_RMSE' in comparison_df.columns else 'Val_RMSE',
-            title='Model Comparison - RMSE',
-            labels={'Test_RMSE': 'Test RMSE (days)', 'Val_RMSE': 'Val RMSE (days)'}
-        )
-        fig.update_xaxes(tickangle=45)
-        st.plotly_chart(fig, use_container_width=True)
+        if PLOTLY_AVAILABLE:
+            fig = px.bar(
+                comparison_df,
+                x='Model',
+                y='Test_RMSE' if 'Test_RMSE' in comparison_df.columns else 'Val_RMSE',
+                title='Model Comparison - RMSE',
+                labels={'Test_RMSE': 'Test RMSE (days)', 'Val_RMSE': 'Val RMSE (days)'}
+            )
+            fig.update_xaxes(tickangle=45)
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            rmse_col = 'Test_RMSE' if 'Test_RMSE' in comparison_df.columns else 'Val_RMSE'
+            st.bar_chart(comparison_df.set_index('Model')[rmse_col])
     
     with col2:
         # R² comparison
         r2_col = 'Test_R2' if 'Test_R2' in comparison_df.columns else 'Val_R2'
         if r2_col in comparison_df.columns:
-            fig = px.bar(
-                comparison_df,
-                x='Model',
-                y=r2_col,
-                title='Model Comparison - R²',
-                labels={r2_col: 'R² Score'}
-            )
-            fig.update_xaxes(tickangle=45)
-            st.plotly_chart(fig, use_container_width=True)
+            if PLOTLY_AVAILABLE:
+                fig = px.bar(
+                    comparison_df,
+                    x='Model',
+                    y=r2_col,
+                    title='Model Comparison - R²',
+                    labels={r2_col: 'R² Score'}
+                )
+                fig.update_xaxes(tickangle=45)
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.bar_chart(comparison_df.set_index('Model')[r2_col])
     
     # Best model highlight
     best_model = comparison_df.iloc[0]
@@ -143,28 +169,8 @@ st.header("🔍 Feature Importance")
 
 try:
     # Load best model - try multiple paths
-    model_paths = [
-        project_root / 'models' / 'best_model.joblib',
-        Path('models/best_model.joblib'),
-    ]
-    
-    feature_paths = [
-        project_root / 'models' / 'feature_names.joblib',
-        Path('models/feature_names.joblib'),
-    ]
-    
-    model_path = None
-    feature_path = None
-    
-    for path in model_paths:
-        if path.exists():
-            model_path = path
-            break
-    
-    for path in feature_paths:
-        if path.exists():
-            feature_path = path
-            break
+    model_path = find_file_in_paths('best_model.joblib', ['models'])
+    feature_path = find_file_in_paths('feature_names.joblib', ['models'])
     
     if model_path and model_path.exists():
         model = joblib.load(model_path)
@@ -188,15 +194,18 @@ try:
             }).sort_values('importance', ascending=False).head(20)
             
             # Feature importance chart
-            fig = px.bar(
-                importance_df,
-                x='importance',
-                y='feature',
-                orientation='h',
-                title='Top 20 Feature Importances',
-                labels={'importance': 'Importance', 'feature': 'Feature'}
-            )
-            st.plotly_chart(fig, use_container_width=True)
+            if PLOTLY_AVAILABLE:
+                fig = px.bar(
+                    importance_df,
+                    x='importance',
+                    y='feature',
+                    orientation='h',
+                    title='Top 20 Feature Importances',
+                    labels={'importance': 'Importance', 'feature': 'Feature'}
+                )
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.bar_chart(importance_df.set_index('feature')['importance'])
             
             # Feature importance table
             st.dataframe(importance_df, use_container_width=True)
@@ -217,16 +226,10 @@ try:
     from data_preprocessing import preprocess_pipeline
     from feature_engineering import engineer_features
     
-    # Try different possible paths
-    data_file = project_root / 'data' / 'sample_data.csv'
-    if not data_file.exists():
-        data_file = project_root.parent / 'data' / 'sample_data.csv'
-    if not data_file.exists():
-        data_file = Path('data/sample_data.csv')
-    if not data_file.exists():
-        data_file = Path('../data/sample_data.csv')
+    # Find data file using robust path resolution
+    data_file = find_file_in_paths('sample_data.csv', ['data'])
     
-    if data_file.exists():
+    if data_file and data_file.exists():
         event_log, container_stats = preprocess_pipeline(str(data_file))
         features = engineer_features(event_log, container_stats)
         
@@ -268,12 +271,15 @@ try:
             container_stats['is_long_stay'] = container_stats['dwell_time_days'] > long_stay_threshold
             long_stay_dist = container_stats['is_long_stay'].value_counts()
             
-            fig = px.pie(
-                values=long_stay_dist.values,
-                names=['Normal Stay', 'Long Stay'],
-                title='Long-Stay Distribution'
-            )
-            st.plotly_chart(fig, use_container_width=True)
+            if PLOTLY_AVAILABLE:
+                fig = px.pie(
+                    values=long_stay_dist.values,
+                    names=['Normal Stay', 'Long Stay'],
+                    title='Long-Stay Distribution'
+                )
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.bar_chart(long_stay_dist)
         
         # Trend analysis
         if 'first_timestamp' in container_stats.columns:
@@ -288,30 +294,42 @@ try:
                 window=window_size, center=True
             ).mean()
             
-            fig = go.Figure()
-            fig.add_trace(go.Scatter(
-                x=container_stats_sorted['first_timestamp'],
-                y=container_stats_sorted['dwell_time_days'],
-                mode='markers',
-                name='Individual',
-                opacity=0.3
-            ))
-            fig.add_trace(go.Scatter(
-                x=container_stats_sorted['first_timestamp'],
-                y=container_stats_sorted['rolling_avg'],
-                mode='lines',
-                name=f'{window_size}-container rolling average',
-                line=dict(width=2, color='red')
-            ))
-            fig.update_layout(
-                title='Dwell Time Trend Over Time',
-                xaxis_title='Date',
-                yaxis_title='Dwell Time (days)'
-            )
-            st.plotly_chart(fig, use_container_width=True)
+            if PLOTLY_AVAILABLE:
+                fig = go.Figure()
+                fig.add_trace(go.Scatter(
+                    x=container_stats_sorted['first_timestamp'],
+                    y=container_stats_sorted['dwell_time_days'],
+                    mode='markers',
+                    name='Individual',
+                    opacity=0.3
+                ))
+                fig.add_trace(go.Scatter(
+                    x=container_stats_sorted['first_timestamp'],
+                    y=container_stats_sorted['rolling_avg'],
+                    mode='lines',
+                    name=f'{window_size}-container rolling average',
+                    line=dict(width=2, color='red')
+                ))
+                fig.update_layout(
+                    title='Dwell Time Trend Over Time',
+                    xaxis_title='Date',
+                    yaxis_title='Dwell Time (days)'
+                )
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.line_chart(container_stats_sorted.set_index('first_timestamp')[['dwell_time_days', 'rolling_avg']])
     
     else:
-        st.warning("Data file not found for KPI calculation. Please ensure data/sample_data.csv exists.")
+        st.warning("""
+        **Data file not found for KPI calculation.**
+        
+        Please ensure `data/sample_data.csv` exists and is committed to your repository.
+        
+        **For Streamlit Cloud deployment:**
+        1. Check that `data/sample_data.csv` is in your Git repository
+        2. Verify `.gitignore` doesn't exclude data files
+        3. Ensure the file is pushed to your GitHub repository
+        """)
 
 except Exception as e:
     st.error(f"Error calculating KPIs: {e}")
@@ -324,28 +342,8 @@ st.header("ℹ️ Model Information")
 
 try:
     # Try to load model info directly
-    model_paths = [
-        project_root / 'models' / 'best_model.joblib',
-        Path('models/best_model.joblib'),
-    ]
-    
-    feature_paths = [
-        project_root / 'models' / 'feature_names.joblib',
-        Path('models/feature_names.joblib'),
-    ]
-    
-    model_path = None
-    feature_path = None
-    
-    for path in model_paths:
-        if path.exists():
-            model_path = path
-            break
-    
-    for path in feature_paths:
-        if path.exists():
-            feature_path = path
-            break
+    model_path = find_file_in_paths('best_model.joblib', ['models'])
+    feature_path = find_file_in_paths('feature_names.joblib', ['models'])
     
     if model_path and model_path.exists():
         import joblib
@@ -365,27 +363,22 @@ try:
             st.metric("Long-Stay Threshold", "91.93 days")
             
             # Try to load performance metrics
-            metrics_paths = [
-                project_root / 'models' / 'model_metrics.joblib',
-                Path('models/model_metrics.joblib'),
-            ]
+            metrics_path = find_file_in_paths('model_metrics.joblib', ['models'])
             
-            for m_path in metrics_paths:
-                if m_path.exists():
-                    try:
-                        all_metrics = joblib.load(m_path)
-                        # Find best model metrics
-                        for model_name, results in all_metrics.items():
-                            if 'metrics' in results:
-                                metrics_dict = results['metrics']
-                                if 'test_rmse' in metrics_dict:
-                                    st.metric("Test RMSE", f"{metrics_dict['test_rmse']:.2f} days")
-                                elif 'val_rmse' in metrics_dict:
-                                    st.metric("Val RMSE", f"{metrics_dict['val_rmse']:.2f} days")
-                                break
-                    except:
-                        pass
-                    break
+            if metrics_path and metrics_path.exists():
+                try:
+                    all_metrics = joblib.load(metrics_path)
+                    # Find best model metrics
+                    for model_name, results in all_metrics.items():
+                        if 'metrics' in results:
+                            metrics_dict = results['metrics']
+                            if 'test_rmse' in metrics_dict:
+                                st.metric("Test RMSE", f"{metrics_dict['test_rmse']:.2f} days")
+                            elif 'val_rmse' in metrics_dict:
+                                st.metric("Val RMSE", f"{metrics_dict['val_rmse']:.2f} days")
+                            break
+                except:
+                    pass
     else:
         st.info("Model file not found. Model information unavailable.")
 except Exception as e:

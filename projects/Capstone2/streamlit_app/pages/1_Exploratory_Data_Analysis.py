@@ -29,6 +29,34 @@ except ImportError:
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root / 'src'))
 
+def find_data_file(filename='sample_data.csv'):
+    """Find data file using multiple path strategies for Streamlit Cloud compatibility."""
+    possible_paths = [
+        project_root / 'data' / filename,
+        Path('data') / filename,
+        Path('../data') / filename,
+        Path('../../data') / filename,
+        Path.cwd() / 'data' / filename,
+        Path.cwd().parent / 'data' / filename,
+    ]
+    
+    # Also try relative to current file
+    current_file_dir = Path(__file__).parent
+    possible_paths.extend([
+        current_file_dir.parent.parent / 'data' / filename,
+        current_file_dir / 'data' / filename,
+    ])
+    
+    for path in possible_paths:
+        try:
+            if path.exists() and path.is_file():
+                return path
+        except (OSError, ValueError):
+            continue
+    
+    # Return the first expected path for error message
+    return possible_paths[0]
+
 st.set_page_config(
     page_title="Exploratory Data Analysis - Container Dwell-Time", 
     page_icon="📊", 
@@ -38,27 +66,30 @@ st.set_page_config(
 
 st.title("📊 Exploratory Data Analysis")
 
-# Load data
 @st.cache_data
 def load_data():
     """Load and preprocess data."""
     from data_preprocessing import preprocess_pipeline
     from feature_engineering import engineer_features
     
-    # Get project root for file paths
-    project_root = Path(__file__).parent.parent.parent
-    
-    # Try different possible paths
-    data_file = project_root / 'data' / 'sample_data.csv'
-    if not data_file.exists():
-        data_file = project_root.parent / 'data' / 'sample_data.csv'
-    if not data_file.exists():
-        data_file = Path('data/sample_data.csv')
-    if not data_file.exists():
-        data_file = Path('../data/sample_data.csv')
+    # Find data file using robust path resolution
+    data_file = find_data_file('sample_data.csv')
     
     if not data_file.exists():
-        raise FileNotFoundError(f"Data file not found. Tried: {data_file}")
+        checked_paths = [
+            str(project_root / 'data' / 'sample_data.csv'),
+            str(Path('data/sample_data.csv')),
+            str(Path('../data/sample_data.csv')),
+            str(Path.cwd() / 'data' / 'sample_data.csv'),
+        ]
+        raise FileNotFoundError(
+            f"Data file 'sample_data.csv' not found.\n"
+            f"Checked paths:\n" + "\n".join(f"  - {p}" for p in checked_paths) + "\n"
+            f"Current working directory: {Path.cwd()}\n"
+            f"Project root: {project_root}\n"
+            f"File location: {Path(__file__).resolve()}\n\n"
+            f"For Streamlit Cloud: Ensure data/sample_data.csv is committed to your repository."
+        )
     
     event_log, container_stats = preprocess_pipeline(str(data_file))
     
@@ -147,10 +178,13 @@ try:
         
         with col2:
             # Box plot
-            fig = go.Figure()
-            fig.add_trace(go.Box(y=container_stats['dwell_time_days'], name='Dwell Time'))
-            fig.update_layout(title='Box Plot of Dwell Time', yaxis_title='Dwell Time (days)')
-            st.plotly_chart(fig, use_container_width=True)
+            if PLOTLY_AVAILABLE:
+                fig = go.Figure()
+                fig.add_trace(go.Box(y=container_stats['dwell_time_days'], name='Dwell Time'))
+                fig.update_layout(title='Box Plot of Dwell Time', yaxis_title='Dwell Time (days)')
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.info("Box plot visualization requires Plotly. Please install plotly package.")
         
         # Statistics table
         st.subheader("Statistical Summary")
@@ -202,7 +236,10 @@ try:
                          labels={'month': 'Month', 'dwell_time_days': 'Avg Dwell Time (days)'})
             st.plotly_chart(fig, use_container_width=True)
         else:
-            st.bar_chart(dwell_by_month.set_index('month')['dwell_time_days'])
+            try:
+                st.bar_chart(dwell_by_month.set_index('month')['dwell_time_days'])
+            except Exception:
+                st.info("Chart visualization not available.")
     
     with tab3:
         st.subheader("Activity Analysis")
@@ -296,6 +333,20 @@ try:
     st.header("📋 Data Table")
     st.dataframe(container_stats.head(100), use_container_width=True)
 
+except FileNotFoundError as e:
+    st.error(f"❌ **Data file not found**: {str(e)}")
+    st.warning("""
+    **For Streamlit Cloud deployment:**
+    1. Ensure `data/sample_data.csv` is committed to your Git repository
+    2. Check that `.gitignore` doesn't exclude data files
+    3. Verify the file exists in the `data/` directory
+    """)
+    import traceback
+    with st.expander("Error Details"):
+        st.code(traceback.format_exc())
 except Exception as e:
-    st.error(f"Error loading data: {e}")
+    st.error(f"❌ **Error loading data**: {str(e)}")
     st.info("Make sure data files are available in the data/ directory")
+    import traceback
+    with st.expander("Error Details"):
+        st.code(traceback.format_exc())

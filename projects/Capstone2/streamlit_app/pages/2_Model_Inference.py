@@ -33,75 +33,63 @@ st.set_page_config(
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root / 'src'))
 
+def find_model_file(filename):
+    """Find model file using multiple path strategies for Streamlit Cloud compatibility."""
+    possible_paths = [
+        project_root / 'models' / filename,
+        Path('models') / filename,
+        Path('../models') / filename,
+        Path('../../models') / filename,
+        Path.cwd() / 'models' / filename,
+        Path.cwd().parent / 'models' / filename,
+    ]
+    
+    # Also try relative to current file
+    current_file_dir = Path(__file__).parent
+    possible_paths.extend([
+        current_file_dir.parent.parent / 'models' / filename,
+        current_file_dir / 'models' / filename,
+    ])
+    
+    for path in possible_paths:
+        try:
+            if path.exists() and path.is_file():
+                return path
+        except (OSError, ValueError):
+            continue
+    
+    return None
+
 st.title("🔮 Model Inference")
 
-# Load predictor function
 @st.cache_resource
 def load_predictor():
     """Load the prediction model."""
     try:
         from predictor import DwellTimePredictor
         
-        # Use module-level project_root, but also check current working directory
-        # In Streamlit Cloud, the working directory might be different
-        model_paths = [
-            project_root / 'models' / 'best_model.joblib',
-            Path.cwd() / 'models' / 'best_model.joblib',
-        ]
-        
-        # Also try resolving relative paths
-        try:
-            rel_path = Path('models/best_model.joblib').resolve()
-            if rel_path not in model_paths:
-                model_paths.append(rel_path)
-        except:
-            pass
-        
-        feature_paths = [
-            project_root / 'models' / 'feature_names.joblib',
-            Path.cwd() / 'models' / 'feature_names.joblib',
-        ]
-        
-        try:
-            rel_feat_path = Path('models/feature_names.joblib').resolve()
-            if rel_feat_path not in feature_paths:
-                feature_paths.append(rel_feat_path)
-        except:
-            pass
-        
-        model_path = None
-        feature_path = None
-        
-        # Try each path
-        for path in model_paths:
-            try:
-                if path.exists():
-                    model_path = str(path)
-                    break
-            except (OSError, ValueError):
-                continue
-        
-        for path in feature_paths:
-            try:
-                if path.exists():
-                    feature_path = str(path)
-                    break
-            except (OSError, ValueError):
-                continue
+        # Find model files using robust path resolution
+        model_path = find_model_file('best_model.joblib')
+        feature_path = find_model_file('feature_names.joblib')
         
         if model_path is None:
+            checked_paths = [
+                str(project_root / 'models' / 'best_model.joblib'),
+                str(Path('models/best_model.joblib')),
+                str(Path.cwd() / 'models' / 'best_model.joblib'),
+            ]
             raise FileNotFoundError(
-                f"Model file not found. Checked:\n"
-                f"- {project_root / 'models' / 'best_model.joblib'} (exists: {(project_root / 'models' / 'best_model.joblib').exists()})\n"
-                f"- {Path.cwd() / 'models' / 'best_model.joblib'} (exists: {(Path.cwd() / 'models' / 'best_model.joblib').exists()})\n"
+                f"Model file 'best_model.joblib' not found.\n"
+                f"Checked paths:\n" + "\n".join(f"  - {p}" for p in checked_paths) + "\n"
                 f"Current working directory: {Path.cwd()}\n"
-                f"Project root (from __file__): {project_root}\n"
-                f"File location: {Path(__file__).resolve()}"
+                f"Project root: {project_root}\n"
+                f"File location: {Path(__file__).resolve()}\n\n"
+                f"For Streamlit Cloud: Ensure models/best_model.joblib is committed to your repository."
             )
         
         predictor = DwellTimePredictor(
-            model_path=model_path,
-            feature_names_path=feature_path if feature_path else None,
+            model_path=str(model_path),
+            feature_names_path=str(feature_path) if feature_path else None,
             long_stay_threshold=91.93
         )
         
