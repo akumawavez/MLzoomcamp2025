@@ -25,12 +25,6 @@ except ImportError:
     JOBLIB_AVAILABLE = False
     st.warning("Joblib not available. Model loading may not work.")
 
-try:
-    import requests
-    REQUESTS_AVAILABLE = True
-except ImportError:
-    REQUESTS_AVAILABLE = False
-
 st.set_page_config(
     page_title="KPIs & Analytics - Container Dwell-Time", 
     page_icon="📈", 
@@ -48,23 +42,35 @@ st.title("📈 KPIs & Analytics")
 @st.cache_data
 def load_model_metrics():
     """Load model metrics and comparison."""
-    metrics_path = Path("models/model_metrics.joblib")
-    comparison_path = Path("models/model_comparison.csv")
+    # Try multiple paths for cloud deployment
+    metrics_paths = [
+        project_root / 'models' / 'model_metrics.joblib',
+        Path('models/model_metrics.joblib'),
+    ]
+    
+    comparison_paths = [
+        project_root / 'models' / 'model_comparison.csv',
+        Path('models/model_comparison.csv'),
+    ]
     
     metrics = None
     comparison_df = None
     
-    if metrics_path.exists():
-        try:
-            metrics = joblib.load(metrics_path)
-        except:
-            pass
+    for metrics_path in metrics_paths:
+        if metrics_path.exists():
+            try:
+                metrics = joblib.load(metrics_path)
+                break
+            except:
+                pass
     
-    if comparison_path.exists():
-        try:
-            comparison_df = pd.read_csv(comparison_path)
-        except:
-            pass
+    for comparison_path in comparison_paths:
+        if comparison_path.exists():
+            try:
+                comparison_df = pd.read_csv(comparison_path)
+                break
+            except:
+                pass
     
     return metrics, comparison_df
 
@@ -136,13 +142,36 @@ else:
 st.header("🔍 Feature Importance")
 
 try:
-    # Load best model
-    model_path = Path("models/best_model.joblib")
-    feature_names_path = Path("models/feature_names.joblib")
+    # Load best model - try multiple paths
+    model_paths = [
+        project_root / 'models' / 'best_model.joblib',
+        Path('models/best_model.joblib'),
+    ]
     
-    if model_path.exists() and feature_names_path.exists():
+    feature_paths = [
+        project_root / 'models' / 'feature_names.joblib',
+        Path('models/feature_names.joblib'),
+    ]
+    
+    model_path = None
+    feature_path = None
+    
+    for path in model_paths:
+        if path.exists():
+            model_path = path
+            break
+    
+    for path in feature_paths:
+        if path.exists():
+            feature_path = path
+            break
+    
+    if model_path and model_path.exists():
         model = joblib.load(model_path)
-        feature_names = joblib.load(feature_names_path)
+        feature_names = None
+        
+        if feature_path and feature_path.exists():
+            feature_names = joblib.load(feature_path)
         
         # Get feature importance
         if hasattr(model, 'feature_importances_'):
@@ -152,7 +181,7 @@ try:
         else:
             importances = None
         
-        if importances is not None:
+        if importances is not None and feature_names is not None:
             importance_df = pd.DataFrame({
                 'feature': feature_names,
                 'importance': importances
@@ -171,6 +200,8 @@ try:
             
             # Feature importance table
             st.dataframe(importance_df, use_container_width=True)
+        elif importances is not None:
+            st.info("Feature importance available but feature names file not found.")
         else:
             st.info("Feature importance not available for this model type.")
     else:
@@ -186,12 +217,17 @@ try:
     from data_preprocessing import preprocess_pipeline
     from feature_engineering import engineer_features
     
-    data_file = 'data/sample_data.csv'
-    if not os.path.exists(data_file):
-        data_file = '../data/sample_data.csv'
+    # Try different possible paths
+    data_file = project_root / 'data' / 'sample_data.csv'
+    if not data_file.exists():
+        data_file = project_root.parent / 'data' / 'sample_data.csv'
+    if not data_file.exists():
+        data_file = Path('data/sample_data.csv')
+    if not data_file.exists():
+        data_file = Path('../data/sample_data.csv')
     
-    if os.path.exists(data_file):
-        event_log, container_stats = preprocess_pipeline(data_file)
+    if data_file.exists():
+        event_log, container_stats = preprocess_pipeline(str(data_file))
         features = engineer_features(event_log, container_stats)
         
         # Calculate KPIs
@@ -275,47 +311,82 @@ try:
             st.plotly_chart(fig, use_container_width=True)
     
     else:
-        st.warning("Data file not found for KPI calculation.")
+        st.warning("Data file not found for KPI calculation. Please ensure data/sample_data.csv exists.")
 
 except Exception as e:
     st.error(f"Error calculating KPIs: {e}")
     import traceback
-    st.code(traceback.format_exc())
+    with st.expander("Error Details"):
+        st.code(traceback.format_exc())
 
 # Model Information
 st.header("ℹ️ Model Information")
 
 try:
-    import requests
-    API_URL = st.sidebar.text_input("API URL", value="http://localhost:8000", key="api_url_kpi")
+    # Try to load model info directly
+    model_paths = [
+        project_root / 'models' / 'best_model.joblib',
+        Path('models/best_model.joblib'),
+    ]
     
-    response = requests.get(f"{API_URL}/model/info", timeout=5)
-    if response.status_code == 200:
-        model_info = response.json()
+    feature_paths = [
+        project_root / 'models' / 'feature_names.joblib',
+        Path('models/feature_names.joblib'),
+    ]
+    
+    model_path = None
+    feature_path = None
+    
+    for path in model_paths:
+        if path.exists():
+            model_path = path
+            break
+    
+    for path in feature_paths:
+        if path.exists():
+            feature_path = path
+            break
+    
+    if model_path and model_path.exists():
+        import joblib
+        model = joblib.load(model_path)
         
         col1, col2 = st.columns(2)
         
         with col1:
-            st.metric("Model Type", model_info.get('model_type', 'N/A'))
-            st.metric("Feature Count", model_info.get('feature_count', 0))
+            st.metric("Model Type", type(model).__name__)
+            if feature_path and feature_path.exists():
+                feature_names = joblib.load(feature_path)
+                st.metric("Feature Count", len(feature_names))
+            else:
+                st.metric("Feature Count", "N/A")
         
         with col2:
-            st.metric("Long-Stay Threshold", f"{model_info.get('long_stay_threshold', 0):.2f} days")
+            st.metric("Long-Stay Threshold", "91.93 days")
             
-            if model_info.get('performance_metrics'):
-                metrics_dict = model_info['performance_metrics']
-                if 'test_rmse' in metrics_dict:
-                    st.metric("Test RMSE", f"{metrics_dict['test_rmse']:.2f} days")
-                elif 'val_rmse' in metrics_dict:
-                    st.metric("Val RMSE", f"{metrics_dict['val_rmse']:.2f} days")
-        
-        # Performance metrics table
-        if model_info.get('performance_metrics'):
-            st.subheader("Performance Metrics")
-            metrics_df = pd.DataFrame([model_info['performance_metrics']]).T
-            metrics_df.columns = ['Value']
-            st.dataframe(metrics_df, use_container_width=True)
+            # Try to load performance metrics
+            metrics_paths = [
+                project_root / 'models' / 'model_metrics.joblib',
+                Path('models/model_metrics.joblib'),
+            ]
+            
+            for m_path in metrics_paths:
+                if m_path.exists():
+                    try:
+                        all_metrics = joblib.load(m_path)
+                        # Find best model metrics
+                        for model_name, results in all_metrics.items():
+                            if 'metrics' in results:
+                                metrics_dict = results['metrics']
+                                if 'test_rmse' in metrics_dict:
+                                    st.metric("Test RMSE", f"{metrics_dict['test_rmse']:.2f} days")
+                                elif 'val_rmse' in metrics_dict:
+                                    st.metric("Val RMSE", f"{metrics_dict['val_rmse']:.2f} days")
+                                break
+                    except:
+                        pass
+                    break
     else:
-        st.info("API not available. Model information from API unavailable.")
-except:
-    st.info("Could not fetch model information from API.")
+        st.info("Model file not found. Model information unavailable.")
+except Exception as e:
+    st.info(f"Could not load model information: {e}")

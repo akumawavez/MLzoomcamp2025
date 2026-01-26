@@ -90,9 +90,9 @@ This project implements an end-to-end ML system with:
 - **Feature Engineering**: Creates 97+ features from event sequences
 - **Model Training**: Multiple ML models with hyperparameter tuning
 - **API Deployment**: FastAPI REST API for predictions
-- **Dashboard**: Streamlit application for EDA, inference, and KPIs
+- **Dashboard**: Streamlit application for EDA, inference, and KPIs ([Live Demo](https://containerdwelltimeprediction.streamlit.app/))
 - **Containerization**: Docker support for consistent deployment
-- **Cloud Deployment**: Serverless deployment on AWS Lambda
+- **Cloud Deployment**: Serverless deployment on AWS Lambda and Streamlit Cloud
 
 ## 📖 Layman Overview
 
@@ -509,12 +509,21 @@ uvicorn api.main:app --reload
 
 ### Running the Streamlit Dashboard
 
+#### Local Deployment
+
 ```bash
 # Start Streamlit app
 streamlit run streamlit_app/app.py
 
 # Dashboard will be available at http://localhost:8501
 ```
+
+#### Live Deployment
+
+The Streamlit dashboard is also deployed and publicly available at:
+- **Live App**: https://containerdwelltimeprediction.streamlit.app/
+
+The deployment is done via **Streamlit Cloud**, which automatically deploys the app from the GitHub repository. When code is pushed to the repository, Streamlit Cloud automatically rebuilds and redeploys the application. For detailed deployment instructions, see `STREAMLIT_DEPLOYMENT.md`.
 
 ## Project Structure
 
@@ -821,6 +830,19 @@ docker ps
 ```
 
 ## Cloud Deployment
+
+### Streamlit Cloud Deployment
+
+The Streamlit dashboard is deployed on **Streamlit Cloud** and available at [https://containerdwelltimeprediction.streamlit.app/](https://containerdwelltimeprediction.streamlit.app/).
+
+**How it works:**
+- The app is connected to a GitHub repository
+- Streamlit Cloud automatically detects changes when code is pushed to the repository
+- It installs dependencies from `requirements.txt` and runs `streamlit_app/app.py`
+- The app is publicly accessible via the provided Streamlit Cloud URL
+- No server management required - Streamlit Cloud handles hosting, scaling, and updates
+
+For detailed deployment steps, see `STREAMLIT_DEPLOYMENT.md`.
 
 ### AWS Lambda Deployment (Serverless)
 

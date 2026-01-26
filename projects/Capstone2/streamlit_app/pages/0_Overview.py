@@ -109,49 +109,133 @@ st.markdown("""
         font-weight: 600;
     }
     
-    /* Sidebar styling */
+    /* Sidebar styling - improved contrast - comprehensive */
     [data-testid="stSidebar"] {
-        background-color: #0E1117;
+        background-color: #1E1E1E !important;
     }
     
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
-        color: #FAFAFA;
+    /* Target all sidebar content */
+    [data-testid="stSidebar"] * {
+        color: #FFFFFF !important;
     }
     
-    /* Sidebar navigation items */
-    [data-testid="stSidebar"] [data-testid="stSidebarNav"] {
-        background-color: #0E1117;
+    /* Sidebar navigation links - multiple selectors for maximum coverage */
+    [data-testid="stSidebar"] a {
+        color: #FFFFFF !important;
+        font-weight: 500 !important;
     }
     
     [data-testid="stSidebar"] [data-testid="stSidebarNav"] a {
-        color: #FAFAFA;
-        font-weight: 500;
+        color: #FFFFFF !important;
+        font-weight: 500 !important;
         padding: 0.5rem 1rem;
         border-radius: 0.5rem;
         transition: all 0.3s ease;
     }
     
+    /* Unselected navigation links */
+    [data-testid="stSidebar"] [data-testid="stSidebarNav"] a:not([aria-current="page"]) {
+        color: #FFFFFF !important;
+        background-color: transparent !important;
+    }
+    
+    /* Hover state */
     [data-testid="stSidebar"] [data-testid="stSidebarNav"] a:hover {
-        background-color: #262730;
-        color: #FFFFFF;
+        background-color: #3A3A3A !important;
+        color: #FFFFFF !important;
     }
     
+    /* Active/selected page */
     [data-testid="stSidebar"] [data-testid="stSidebarNav"] a[aria-current="page"] {
-        background-color: #383940;
-        color: #FFFFFF;
-        font-weight: 600;
+        background-color: #4A4A4A !important;
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
     }
     
-    /* Sidebar text styling */
+    /* Sidebar text containers */
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
+        color: #FFFFFF !important;
+    }
+    
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] * {
+        color: #FFFFFF !important;
+    }
+    
+    /* All sidebar markdown elements */
     [data-testid="stSidebar"] .stMarkdown {
-        color: #FAFAFA;
+        color: #FFFFFF !important;
     }
     
-    [data-testid="stSidebar"] h3 {
-        color: #FFFFFF;
-        font-weight: 600;
-        margin-top: 1rem;
+    [data-testid="stSidebar"] .stMarkdown * {
+        color: #FFFFFF !important;
     }
+    
+    [data-testid="stSidebar"] .stMarkdown p {
+        color: #FFFFFF !important;
+    }
+    
+    [data-testid="stSidebar"] .stMarkdown strong {
+        color: #FFFFFF !important;
+    }
+    
+    /* All headings in sidebar */
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3,
+    [data-testid="stSidebar"] h4,
+    [data-testid="stSidebar"] h5,
+    [data-testid="stSidebar"] h6 {
+        color: #FFFFFF !important;
+    }
+    
+    /* List items */
+    [data-testid="stSidebar"] ul li {
+        color: #FFFFFF !important;
+    }
+    
+    [data-testid="stSidebar"] ol li {
+        color: #FFFFFF !important;
+    }
+    
+    /* Code blocks */
+    [data-testid="stSidebar"] code {
+        color: #FFFFFF !important;
+        background-color: #3A3A3A !important;
+    }
+    
+    /* CRITICAL: Force sidebar navigation text to be white - highest priority */
+    section[data-testid="stSidebar"] nav[data-testid="stSidebarNav"] a,
+    section[data-testid="stSidebar"] nav[data-testid="stSidebarNav"] span,
+    section[data-testid="stSidebar"] nav[data-testid="stSidebarNav"] div,
+    section[data-testid="stSidebar"] nav[data-testid="stSidebarNav"] li,
+    section[data-testid="stSidebar"] nav[data-testid="stSidebarNav"] p {
+        color: #FFFFFF !important;
+        opacity: 1 !important;
+        -webkit-text-fill-color: #FFFFFF !important;
+        text-fill-color: #FFFFFF !important;
+    }
+    
+    /* Target with even higher specificity */
+    html body div#root div[data-testid="stApp"] section[data-testid="stSidebar"] nav[data-testid="stSidebarNav"] a {
+        color: #FFFFFF !important;
+        opacity: 1 !important;
+    }
+    
+    /* Use JavaScript injection as fallback */
+    </style>
+    <script>
+    setTimeout(function() {
+        const sidebarNav = document.querySelector('[data-testid="stSidebarNav"]');
+        if (sidebarNav) {
+            const links = sidebarNav.querySelectorAll('a, span, div, li, p');
+            links.forEach(function(el) {
+                el.style.color = '#FFFFFF';
+                el.style.opacity = '1';
+            });
+        }
+    }, 100);
+    </script>
+    <style>
     
     /* Hide Streamlit menu and footer */
     #MainMenu {visibility: hidden;}
@@ -172,7 +256,7 @@ st.markdown('<p class="sub-header">Predict container dwelling time at terminal a
 
 # Sidebar
 with st.sidebar:
-    st.image("https://via.placeholder.com/200x100/1f77b4/ffffff?text=Container+Terminal", use_container_width=True)
+    st.markdown("### 📦 Container Dwell-Time Predictor")
     st.markdown("---")
     st.markdown("### Navigation")
     st.markdown("""
@@ -259,43 +343,22 @@ with col2:
     </div>
     """, unsafe_allow_html=True)
 
-# Business Value
+# Business Value - Matching Use Case section format
 st.markdown("""
 <div class="dashboard-card">
     <h2>💼 Business Value of Results</h2>
-    
-    <h3>📈 Operational Benefits</h3>
+    <p>
+        This predictive analytics system delivers significant value across multiple dimensions:
+    </p>
     <ul>
-        <li><strong>Proactive Planning:</strong> Early identification of containers at risk of extended dwell times 
-        enables better resource allocation and space management</li>
-        <li><strong>Reduced Congestion:</strong> Predictions help optimize yard operations, reducing bottlenecks and 
-        improving throughput</li>
-        <li><strong>Resource Optimization:</strong> Better forecasting of equipment and labor needs based on predicted 
-        dwell times</li>
+        <li><strong>Operational Benefits:</strong> Proactive planning enables better resource allocation, reduced congestion, and optimized equipment forecasting</li>
+        <li><strong>Financial Impact:</strong> Cost reduction through early intervention, revenue optimization via improved capacity utilization, and risk mitigation</li>
+        <li><strong>Strategic Advantages:</strong> Enhanced customer satisfaction, competitive edge through data-driven decisions, scalable operations, and continuous improvement insights</li>
     </ul>
-    
-    <h3>💰 Financial Impact</h3>
-    <ul>
-        <li><strong>Cost Reduction:</strong> Minimize storage costs and operational inefficiencies by addressing 
-        long-stay containers early</li>
-        <li><strong>Revenue Optimization:</strong> Improve terminal capacity utilization and reduce opportunity costs</li>
-        <li><strong>Risk Mitigation:</strong> Identify and address problematic containers before they become costly issues</li>
-    </ul>
-    
-    <h3>🎯 Strategic Advantages</h3>
-    <ul>
-        <li><strong>Customer Satisfaction:</strong> Improved service quality through better planning and reduced delays</li>
-        <li><strong>Competitive Edge:</strong> Data-driven decision making enhances operational excellence</li>
-        <li><strong>Scalability:</strong> Automated predictions enable handling larger volumes without proportional 
-        increase in planning resources</li>
-        <li><strong>Continuous Improvement:</strong> Analytics provide insights for process optimization and 
-        operational enhancements</li>
-    </ul>
-    
-    <div class="info-box">
-        <p><strong>Model Performance:</strong> With an R² score of 0.955 and RMSE of 11.74 days, the model provides 
-        highly accurate predictions that enable confident decision-making for terminal operations.</p>
-    </div>
+    <p>
+        <strong>Model Performance:</strong> With an R² score of 0.955 and RMSE of 11.74 days, the model provides 
+        highly accurate predictions that enable confident decision-making for terminal operations.
+    </p>
 </div>
 """, unsafe_allow_html=True)
 
